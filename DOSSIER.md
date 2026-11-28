@@ -36,7 +36,8 @@ no libraries, and no network requests. The whole game is three files:
      dashing, and grabbing corn push him back. Gap reaches zero = caught.
 - **Scoring:** distance earns ~1 point per metre; corn **+100**; golden
   feather **+250 and +1 life** (max 3). The farmer's pressure and the
-  scroll speed rise as distance grows.
+  scroll speed rise as distance grows. A progress bar under the HUD shows
+  how far you are from the forest (1200 m).
 
 ## Screenshots — how they were taken
 

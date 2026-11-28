@@ -431,6 +431,13 @@ function drawHUD() {
     ctx.fillStyle = "#b6f09c"; ctx.font = "bold 14px system-ui, sans-serif";
     ctx.fillText("DASH READY — SPACE", 24, 80);
   }
+  // distance progress bar: how far to the forest (1200 m)
+  ctx.fillStyle = "rgba(20,16,8,.72)"; roundRect(12, 96, W - 24, 16, 8); ctx.fill();
+  ctx.fillStyle = "#2f9e44"; roundRect(16, 100, Math.max(8, (W - 32) * (game.distance / WIN_DISTANCE)), 8, 4); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.font = "bold 12px system-ui, sans-serif"; ctx.textAlign = "right";
+  ctx.fillText("🌲 FOREST", W - 20, 108);
+  ctx.textAlign = "left";
+  ctx.fillText(`${Math.floor(game.distance)} m`, 22, 108);
   ctx.restore();
   if (game.messageT > 0) {
     ctx.save(); ctx.globalAlpha = Math.min(1, game.messageT);
