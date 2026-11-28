@@ -1,81 +1,41 @@
-/**
- * Turkey Run — make.fun entry entrypoint (Node 22).
- * Deterministic: copies the entry files into $MAKEFUN_OUTPUT_DIR and
- * writes manifest.json there. No network, no dependencies, no downloads.
- */
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+// Turkey Run — make.fun turkey-run-game-01 entry (Node 22, standard library only).
+// The game is this directory's game/ folder, plain static files a desktop browser
+// loads offline (game/index.html and its classic script game.js, no library and no
+// network request), and the program hands it in. It copies game/ and screenshots/
+// from beside this file to /output and writes /output/dossier.json, the summary the
+// judge reads, with the vendored make.fun library. Turkey Run: a turkey escapes
+// Thanksgiving morning — dodge the oven and the carving knife, outrun the farmer,
+// grab corn, and run 1200 m to the forest. Title screen, HUD (score, distance,
+// lives), caught / escaped end screens with restart.
+//
+// Serve it locally with any static server over game/, then open game/index.html.
+// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-const OUTPUT_DIR: string = process.env.MAKEFUN_OUTPUT_DIR ?? "";
-if (!OUTPUT_DIR) {
-  throw new Error("MAKEFUN_OUTPUT_DIR is not set");
-}
+import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildDossier } from './vendor/makefun-game.ts';
 
-const ROOT: string = resolve(process.cwd());
-const OUT: string = resolve(OUTPUT_DIR);
+const here = fileURLToPath(new URL('.', import.meta.url));
+const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-const INCLUDED_FILES: string[] = [
-  "README.md",
-  "LICENSE",
-  "DOSSIER.md",
-  "main.ts",
-  ".makefun/owner.json",
-  "game/index.html",
-  "game/game.js",
-  "game/style.css",
-  "screenshots/title.png",
-  "screenshots/gameplay.png",
-  "screenshots/escaped.png",
-  "screenshots/caught.png",
-];
+mkdirSync(out, { recursive: true });
+cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
+mkdirSync(join(out, 'screenshots'), { recursive: true });
+if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
-function listFiles(dir: string, base: string): string[] {
-  const out: string[] = [];
-  for (const entry of readdirSync(dir).sort()) {
-    const full: string = join(dir, entry);
-    const rel: string = base ? `${base}/${entry}` : entry;
-    const st = statSync(full);
-    if (st.isDirectory()) {
-      if (entry === ".git" || entry === "node_modules") continue;
-      out.push(...listFiles(full, rel));
-    } else {
-      out.push(rel);
-    }
-  }
-  return out;
-}
-
-mkdirSync(OUT, { recursive: true });
-
-for (const rel of INCLUDED_FILES) {
-  const src: string = join(ROOT, rel);
-  if (!existsSync(src)) {
-    throw new Error(`missing entry file: ${rel}`);
-  }
-  const dest: string = join(OUT, rel);
-  mkdirSync(join(dest, ".."), { recursive: true });
-  cpSync(src, dest);
-}
-
-// Deterministic manifest: sorted file list with byte sizes.
-const files: { path: string; bytes: number }[] = [];
-for (const rel of [...INCLUDED_FILES].sort()) {
-  const bytes: number = statSync(join(OUT, rel)).size;
-  files.push({ path: rel, bytes });
-}
-const totalBytes: number = files.reduce((sum, f) => sum + f.bytes, 0);
-
-const manifest = {
-  name: "turkey-run-game-01",
-  title: "Turkey Run — Escape Thanksgiving",
-  competition: "turkey-run-game-01",
-  entrypoint: "game/index.html",
-  description:
-    "An original offline turkey escape game: dodge the oven and the carving knife, outrun the farmer, grab corn, and run 1200 m to the forest.",
-  files,
-  totalBytes,
-  fileCount: files.length,
-};
-
-writeFileSync(join(OUT, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
-console.log(`turkey-run-game-01: wrote ${files.length} files (${totalBytes} bytes) to ${OUT}`);
+// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
+// scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
+// files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
+// screenshots/ and dossier.json).
+writeFileSync(
+  join(out, 'dossier.json'),
+  buildDossier(out, {
+    text_max_bytes: 163840,
+    screenshots: { max: 4, max_bytes: 262144 },
+    game_max_files: 993,
+    game_max_bytes: 50331648,
+    game_path_max_bytes: 1000,
+  }),
+);
